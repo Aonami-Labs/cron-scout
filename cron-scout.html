@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cron Scout — Cron Expression Analyzer</title>
+<meta name="description" content="Paste any cron expression — get a plain-English explanation, the next 10 run times, dangerous pattern detection, and a visual interactive builder. Fully in-browser.">
+<meta name="theme-color" content="#111217">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111217'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%230E32E8' stroke-width='2'/%3E%3Cpath d='M16 10v6l4 2' stroke='%239BD9AE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Khand:wght@500;600;700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#090A0F;--ink2:#3A3D46;--ink3:#6B7280;--ink4:#9AA0AB;
+  --soft-black:#111217;
+  --paper:#F4F4F6;--paper2:#E8E8EA;--paper3:#DDDEE3;--white:#FFFFFF;
+  --line:#C9CBD2;--line2:#B0B3BC;
+  --blue:#0E32E8;--indigo:#043EDB;--blue-bg:#EEF1FE;--blue-line:#AFC0FA;
+  --glow-soft:rgba(14,50,232,0.18);--glow-faint:rgba(14,50,232,0.08);
+  --red:#DC2626;--red-bg:#FCEAEA;--red-line:#F0B4B4;
+  --amber:#B45309;--amber-bg:#FEF3C7;--amber-line:#E8C98A;
+  --green:#16A34A;--green-bg:#E7F6EC;--green-line:#9BD9AE;
+  --violet:#5A1A8A;--violet-bg:#F5F0FC;--violet-line:#C8A0E0;
+  --r:6px;--r2:10px;--r3:14px;--r4:18px;
+}
+html{scroll-behavior:smooth}
+body{font-family:'Manrope',sans-serif;background:var(--paper);color:var(--ink);min-height:100vh;font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+
+.app{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+.sidebar{background:var(--white);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
+.main{min-width:0;padding:36px 44px 80px}
+
+/* ── SIDEBAR ── */
+.sb-top{padding:24px 20px 18px;border-bottom:1px solid var(--line)}
+.wordmark{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.wm-mark{width:30px;height:30px;background:var(--soft-black);border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.wm-mark svg{width:16px;height:16px}
+.wm-name{font-family:'Khand',sans-serif;font-weight:600;font-size:20px;color:var(--ink)}
+.wm-sub{font-size:11px;color:var(--ink3);margin-left:40px;line-height:1.4}
+.sb-sec{padding:14px 20px;border-bottom:1px solid var(--line)}
+.sb-sec:last-child{border-bottom:none}
+.sb-lbl{font-size:10px;font-weight:600;color:var(--ink4);letter-spacing:.12em;text-transform:uppercase;font-family:'JetBrains Mono',monospace;margin-bottom:10px}
+
+/* Common patterns */
+.pat-item{display:flex;align-items:center;justify-content:space-between;padding:7px 9px;border:1px solid var(--line);border-radius:var(--r);cursor:pointer;transition:all .12s;background:transparent;margin-bottom:3px;width:100%;text-align:left;font-family:'Manrope',sans-serif}
+.pat-item:hover{border-color:var(--line2);background:var(--paper)}
+.pat-name{font-size:11.5px;font-weight:500;color:var(--ink)}
+.pat-expr{font-size:10.5px;font-family:'JetBrains Mono',monospace;color:var(--ink3)}
+
+/* Timezone selector */
+.tz-select{width:100%;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:7px 9px;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--ink);outline:none;transition:border-color .12s}
+.tz-select:focus{border-color:var(--blue);background:var(--white)}
+
+/* BYOK */
+.ptabs{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-bottom:10px}
+.ptab{padding:6px;border:1px solid var(--line);border-radius:var(--r);font-size:11px;font-weight:600;color:var(--ink3);background:transparent;cursor:pointer;text-align:center;transition:all .12s;font-family:'Manrope',sans-serif}
+.ptab:hover{background:var(--paper);border-color:var(--line2)}
+.ptab.on{background:var(--soft-black);color:#fff;border-color:var(--soft-black)}
+.ppanel{display:none}.ppanel.on{display:block}
+.fl{margin-bottom:8px}
+.fl-lbl{font-size:10px;color:var(--ink3);margin-bottom:4px;font-family:'JetBrains Mono',monospace}
+.fl input{width:100%;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:7px 9px;font-family:'Manrope',sans-serif;font-size:12px;color:var(--ink);outline:none;transition:border-color .12s}
+.fl input:focus{border-color:var(--blue);background:var(--white);box-shadow:0 0 0 3px var(--glow-faint)}
+.fl input::placeholder{color:var(--ink4)}
+.mlist{display:flex;flex-direction:column;gap:3px;margin-top:7px}
+.mopt{display:flex;align-items:center;gap:7px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r);cursor:pointer;transition:all .12s}
+.mopt:hover{background:var(--paper)}
+.mopt.on{border-color:var(--blue);background:var(--glow-faint)}
+.mradio{width:12px;height:12px;border:1.5px solid var(--line2);border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.mopt.on .mradio{border-color:var(--blue)}
+.mradio::after{content:'';width:5px;height:5px;border-radius:50%;background:var(--blue);display:none}
+.mopt.on .mradio::after{display:block}
+.mname{font-size:11px;font-weight:500;color:var(--ink);flex:1}
+.mtag{font-size:10px;color:var(--ink3);font-family:'JetBrains Mono',monospace}
+.key-status{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--ink3);padding:6px 8px;background:var(--paper);border-radius:var(--r);border:1px solid var(--line);margin-top:8px}
+.kdot{width:6px;height:6px;border-radius:50%;background:var(--ink4);flex-shrink:0;transition:background .3s}
+.kdot.ok{background:var(--green)}
+
+/* ── MAIN ── */
+.ph{margin-bottom:28px}
+.eyebrow{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--blue);font-family:'Manrope',sans-serif;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.pt{font-family:'Khand',sans-serif;font-weight:600;font-size:42px;letter-spacing:-.015em;line-height:1.04;margin-bottom:6px}
+.pt em{font-style:normal;color:var(--blue)}
+.ps{font-size:13px;color:var(--ink3);line-height:1.6;max-width:540px}
+
+/* ── CRON INPUT ── */
+.cron-input-card{background:var(--soft-black);border-radius:var(--r4);overflow:hidden;margin-bottom:20px;border:2px solid transparent;transition:border-color .2s}
+.cron-input-card.valid{border-color:rgba(14,50,232,.35)}
+.cron-input-card.invalid{border-color:rgba(220,38,38,.4)}
+.ci-header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 0}
+.ci-label{font-size:10px;font-family:'JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.4)}
+.ci-hint{font-size:10px;color:rgba(255,255,255,.3);font-family:'JetBrains Mono',monospace}
+.cron-expr-wrap{padding:12px 18px 6px;display:flex;align-items:center;gap:0}
+#cron-input{flex:1;background:transparent;border:none;outline:none;font-family:'JetBrains Mono',monospace;font-size:28px;font-weight:600;letter-spacing:.06em;color:rgba(255,255,255,.9);caret-color:var(--blue);min-width:0}
+#cron-input::placeholder{color:rgba(255,255,255,.2);font-weight:400}
+.cron-field-labels{display:grid;padding:4px 18px 14px;color:rgba(255,255,255,.3);font-size:9.5px;font-family:'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;gap:0}
+.field-label-row{display:flex;gap:0}
+.cron-error{margin:0 18px 14px;padding:7px 10px;background:rgba(220,38,38,.15);border:1px solid rgba(220,38,38,.3);border-radius:var(--r);font-size:11.5px;color:#fca5a5;font-family:'JetBrains Mono',monospace;display:none}
+.cron-error.visible{display:block}
+
+/* ── RESULTS ── */
+.results{display:none}
+.results.visible{display:block}
+
+/* Explanation card */
+.explain-card{background:var(--white);border:1px solid var(--line);border-radius:var(--r4);padding:22px 26px;margin-bottom:14px;display:flex;align-items:flex-start;gap:16px}
+.explain-icon{width:40px;height:40px;background:var(--blue-bg);border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.explain-icon svg{width:20px;height:20px;fill:none;stroke:var(--blue);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.explain-body{}
+.explain-title{font-family:'Khand',sans-serif;font-weight:600;font-size:22px;line-height:1.2;color:var(--ink);margin-bottom:4px}
+.explain-sub{font-size:13px;color:var(--ink3);line-height:1.6}
+
+/* Flags */
+.flags-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.flag-chip{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;font-size:11.5px;font-weight:600;font-family:'Manrope',sans-serif}
+.flag-danger{background:var(--red-bg);color:var(--red);border:1px solid var(--red-line)}
+.flag-warn{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-line)}
+.flag-ok{background:var(--green-bg);color:var(--green);border:1px solid var(--green-line)}
+.flag-info{background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-line)}
+
+/* Two-column layout */
+.two-col{display:grid;grid-template-columns:1.1fr 0.9fr;gap:14px;margin-bottom:14px;align-items:start}
+
+/* Field breakdown */
+.breakdown-card{background:var(--white);border:1px solid var(--line);border-radius:var(--r4);overflow:hidden}
+.card-head{padding:13px 18px;border-bottom:1px solid var(--line);background:var(--paper);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--ink2);display:flex;align-items:center;gap:8px}
+.card-head svg{width:13px;height:13px;fill:none;stroke:var(--ink3);stroke-width:2;stroke-linecap:round}
+.breakdown-body{padding:14px 18px}
+.field-row{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--paper2)}
+.field-row:last-child{border-bottom:none}
+.field-name{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;color:var(--blue);flex-shrink:0;min-width:72px;padding-top:1px}
+.field-val{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--ink);flex-shrink:0;min-width:52px}
+.field-desc{font-size:12px;color:var(--ink3);flex:1}
+
+/* Next runs */
+.runs-card{background:var(--white);border:1px solid var(--line);border-radius:var(--r4);overflow:hidden}
+.runs-body{padding:0}
+.run-row{display:flex;align-items:center;gap:10px;padding:9px 18px;border-bottom:1px solid var(--paper2);transition:background .1s;cursor:default}
+.run-row:last-child{border-bottom:none}
+.run-row:hover{background:var(--paper)}
+.run-n{font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--ink4);flex-shrink:0;min-width:20px}
+.run-date{font-size:12.5px;font-family:'JetBrains Mono',monospace;color:var(--ink);flex:1}
+.run-rel{font-size:11px;color:var(--ink3);flex-shrink:0}
+.run-row.run-next{background:var(--blue-bg)}
+.run-row.run-next .run-date{color:var(--blue);font-weight:600}
+.run-row.run-next .run-rel{color:var(--blue)}
+
+/* Visual builder */
+.builder-card{background:var(--white);border:1px solid var(--line);border-radius:var(--r4);overflow:hidden;margin-bottom:14px}
+.builder-body{padding:20px 24px}
+.builder-fields{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
+.bf{display:flex;flex-direction:column;gap:6px}
+.bf-label{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;font-family:'JetBrains Mono',monospace;color:var(--blue)}
+.bf-input{width:100%;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:600;color:var(--ink);outline:none;transition:border-color .12s;text-align:center}
+.bf-input:focus{border-color:var(--blue);background:var(--white);box-shadow:0 0 0 3px var(--glow-faint)}
+.bf-hint{font-size:10px;color:var(--ink4);text-align:center;font-family:'JetBrains Mono',monospace;line-height:1.4}
+.builder-output{margin-top:18px;padding:14px 16px;background:var(--soft-black);border-radius:var(--r2);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bo-expr{font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:600;color:rgba(255,255,255,.9);letter-spacing:.06em}
+.bo-actions{display:flex;gap:8px;flex-shrink:0}
+.bo-btn{font-size:11px;color:rgba(255,255,255,.55);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);padding:5px 12px;border-radius:var(--r);cursor:pointer;font-family:'Manrope',sans-serif;transition:all .12s;white-space:nowrap}
+.bo-btn:hover{background:rgba(255,255,255,.14);color:rgba(255,255,255,.85)}
+
+/* AI */
+.ai-section{background:var(--white);border:1px solid var(--line);border-radius:var(--r4);overflow:hidden;margin-bottom:14px}
+.ai-head{padding:12px 18px;border-bottom:1px solid var(--line);background:var(--paper);display:flex;align-items:center;gap:8px}
+.ai-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--ink2)}
+.ai-byok{font-size:9px;font-family:'JetBrains Mono',monospace;color:var(--blue);background:var(--blue-bg);padding:2px 7px;border-radius:20px;border:1px solid var(--blue-line)}
+.ai-body-wrap{padding:18px 20px}
+.ai-no-key{font-size:12.5px;color:var(--ink3);line-height:1.6}
+.ai-result{font-size:13.5px;color:var(--ink2);line-height:1.8;white-space:pre-wrap;display:none}
+.ai-result.visible{display:block}
+.ai-meta{font-size:10px;color:var(--ink4);font-family:'JetBrains Mono',monospace;margin-top:12px;padding-top:12px;border-top:1px solid var(--paper);display:none}
+.run-btn{display:inline-flex;align-items:center;gap:8px;padding:10px 22px;background:var(--soft-black);color:#fff;border:none;border-radius:999px;font-family:'Manrope',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s,transform .1s}
+.run-btn:hover{background:#000}.run-btn:active{transform:scale(0.98)}
+.run-btn:disabled{opacity:.35;cursor:not-allowed}
+.run-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.run-btn.blue{background:var(--blue)}.run-btn.blue:hover{background:var(--indigo)}
+
+/* Empty */
+.empty-state{text-align:center;padding:56px 20px}
+.empty-icon{width:52px;height:52px;background:var(--paper2);border-radius:12px;display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
+.empty-icon svg{width:24px;height:24px;fill:none;stroke:var(--ink3);stroke-width:1.8;stroke-linecap:round}
+.empty-title{font-family:'Khand',sans-serif;font-weight:600;font-size:22px;color:var(--ink2);margin-bottom:6px}
+.empty-sub{font-size:13px;color:var(--ink3)}
+
+/* Toast */
+.toast-stack{position:fixed;bottom:24px;right:24px;display:flex;flex-direction:column;gap:8px;z-index:999}
+.toast{display:flex;align-items:center;gap:10px;background:var(--soft-black);color:white;padding:11px 14px;border-radius:12px;font-size:13px;font-family:'Manrope',sans-serif;box-shadow:0 8px 32px rgba(9,10,15,.25);animation:toast-in .25s cubic-bezier(.2,.8,.2,1)}
+@keyframes toast-in{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+.toast-ok{border-left:3px solid var(--green)}.toast-err{border-left:3px solid var(--red)}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin .7s linear infinite;display:inline-block}
+
+@media(max-width:960px){
+  .app{grid-template-columns:1fr}
+  .sidebar{position:static;height:auto}
+  .main{padding:24px 20px 60px}
+  .two-col{grid-template-columns:1fr}
+  .builder-fields{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ══ SIDEBAR ══ -->
+<aside class="sidebar">
+  <div class="sb-top">
+    <div class="wordmark">
+      <div class="wm-mark">
+        <svg viewBox="0 0 32 32" fill="none">
+          <circle cx="16" cy="16" r="9" stroke="#8FA7FF" stroke-width="1.8"/>
+          <path d="M16 10v6l4 2" stroke="#9BD9AE" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="16" cy="16" r="1.5" fill="#0E32E8"/>
+        </svg>
+      </div>
+      <span class="wm-name">Cron Scout</span>
+    </div>
+    <div class="wm-sub">Cron expression analyzer</div>
+  </div>
+
+  <!-- Common patterns -->
+  <div class="sb-sec">
+    <div class="sb-lbl">Common Patterns</div>
+    <button class="pat-item" onclick="useExpr('* * * * *')"><span class="pat-name">Every minute</span><span class="pat-expr">* * * * *</span></button>
+    <button class="pat-item" onclick="useExpr('*/5 * * * *')"><span class="pat-name">Every 5 minutes</span><span class="pat-expr">*/5 * * * *</span></button>
+    <button class="pat-item" onclick="useExpr('0 * * * *')"><span class="pat-name">Every hour</span><span class="pat-expr">0 * * * *</span></button>
+    <button class="pat-item" onclick="useExpr('0 9 * * *')"><span class="pat-name">Daily at 9 AM</span><span class="pat-expr">0 9 * * *</span></button>
+    <button class="pat-item" onclick="useExpr('0 9 * * 1-5')"><span class="pat-name">Weekdays 9 AM</span><span class="pat-expr">0 9 * * 1-5</span></button>
+    <button class="pat-item" onclick="useExpr('0 0 * * 0')"><span class="pat-name">Every Sunday midnight</span><span class="pat-expr">0 0 * * 0</span></button>
+    <button class="pat-item" onclick="useExpr('0 2 * * *')"><span class="pat-name">Nightly backup</span><span class="pat-expr">0 2 * * *</span></button>
+    <button class="pat-item" onclick="useExpr('0 0 1 * *')"><span class="pat-name">Monthly (1st)</span><span class="pat-expr">0 0 1 * *</span></button>
+    <button class="pat-item" onclick="useExpr('0 */4 * * *')"><span class="pat-name">Every 4 hours</span><span class="pat-expr">0 */4 * * *</span></button>
+    <button class="pat-item" onclick="useExpr('30 23 * * 5')"><span class="pat-name">Friday 11:30 PM</span><span class="pat-expr">30 23 * * 5</span></button>
+  </div>
+
+  <!-- Timezone -->
+  <div class="sb-sec">
+    <div class="sb-lbl">Timezone</div>
+    <select class="tz-select" id="tz-select" onchange="recompute()">
+      <option value="local">Local (browser)</option>
+      <option value="UTC">UTC</option>
+      <option value="America/New_York">US Eastern</option>
+      <option value="America/Chicago">US Central</option>
+      <option value="America/Denver">US Mountain</option>
+      <option value="America/Los_Angeles">US Pacific</option>
+      <option value="Europe/London">London</option>
+      <option value="Europe/Berlin">Berlin / Paris</option>
+      <option value="Europe/Moscow">Moscow</option>
+      <option value="Asia/Dubai">Dubai</option>
+      <option value="Asia/Kolkata">India (IST)</option>
+      <option value="Asia/Singapore">Singapore</option>
+      <option value="Asia/Tokyo">Tokyo</option>
+      <option value="Asia/Shanghai">Beijing / Shanghai</option>
+      <option value="Australia/Sydney">Sydney</option>
+    </select>
+  </div>
+
+  <!-- BYOK -->
+  <div class="sb-sec">
+    <div class="sb-lbl">AI Explanation (BYOK)</div>
+    <div class="ptabs">
+      <button class="ptab on" onclick="switchP('anthropic',this)">Anthropic</button>
+      <button class="ptab" onclick="switchP('openai',this)">OpenAI</button>
+      <button class="ptab" onclick="switchP('gemini',this)">Gemini</button>
+      <button class="ptab" onclick="switchP('groq',this)">Groq</button>
+    </div>
+    <div class="ppanel on" id="pp-anthropic">
+      <div class="fl"><div class="fl-lbl">API KEY</div><input type="password" id="k-anthropic" placeholder="sk-ant-api03-…" oninput="checkKey()"></div>
+      <div class="mlist">
+        <div class="mopt on" onclick="selModel(this,'claude-sonnet-4-6')"><div class="mradio"></div><span class="mname">Claude Sonnet 4.6</span><span class="mtag">recommended</span></div>
+        <div class="mopt" onclick="selModel(this,'claude-opus-4-8')"><div class="mradio"></div><span class="mname">Claude Opus 4.8</span><span class="mtag">best</span></div>
+      </div>
+    </div>
+    <div class="ppanel" id="pp-openai">
+      <div class="fl"><div class="fl-lbl">API KEY</div><input type="password" id="k-openai" placeholder="sk-…" oninput="checkKey()"></div>
+      <div class="mlist"><div class="mopt on" onclick="selModel(this,'gpt-4o')"><div class="mradio"></div><span class="mname">GPT-4o</span><span class="mtag">recommended</span></div></div>
+    </div>
+    <div class="ppanel" id="pp-gemini">
+      <div class="fl"><div class="fl-lbl">API KEY</div><input type="password" id="k-gemini" placeholder="AIza…" oninput="checkKey()"></div>
+      <div class="mlist"><div class="mopt on" onclick="selModel(this,'gemini-2.0-flash')"><div class="mradio"></div><span class="mname">Gemini 2.0 Flash</span><span class="mtag">recommended</span></div></div>
+    </div>
+    <div class="ppanel" id="pp-groq">
+      <div class="fl"><div class="fl-lbl">API KEY</div><input type="password" id="k-groq" placeholder="gsk_…" oninput="checkKey()"></div>
+      <div class="mlist"><div class="mopt on" onclick="selModel(this,'llama-3.3-70b-versatile')"><div class="mradio"></div><span class="mname">Llama 3.3 70B</span><span class="mtag">recommended</span></div></div>
+    </div>
+    <div class="key-status"><div class="kdot" id="kdot"></div><span id="kstatus">No key — explanation disabled</span></div>
+  </div>
+
+  <div class="sb-sec" style="margin-top:auto">
+    <div style="font-size:10px;color:var(--ink4);line-height:1.7">
+      <strong style="color:var(--ink3)">Cron Scout</strong> by Aonami Labs<br>
+      MIT · No backend · Fully in-browser
+    </div>
+  </div>
+</aside>
+
+<!-- ══ MAIN ══ -->
+<main class="main">
+  <div class="ph">
+    <div class="eyebrow">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      Cron Expression Analyzer
+    </div>
+    <div class="pt">Read any <em>cron</em> expression.</div>
+    <div class="ps">Paste a cron expression — get a plain-English explanation, the next 10 scheduled runs, dangerous-pattern flags, and a visual field breakdown. Build one interactively below.</div>
+  </div>
+
+  <!-- CRON INPUT -->
+  <div class="cron-input-card" id="cron-card">
+    <div class="ci-header">
+      <span class="ci-label">Cron Expression</span>
+      <span class="ci-hint">minute · hour · day · month · weekday</span>
+    </div>
+    <div class="cron-expr-wrap">
+      <input id="cron-input" type="text" spellcheck="false" autocomplete="off"
+        placeholder="*/5 * * * *"
+        oninput="onCronInput()" onpaste="setTimeout(onCronInput,0)">
+    </div>
+    <div class="cron-error" id="cron-error"></div>
+    <div class="cron-field-labels" id="field-highlights" style="display:none">
+      <div class="field-label-row" id="field-label-row"></div>
+    </div>
+  </div>
+
+  <!-- EMPTY -->
+  <div class="empty-state" id="empty-state">
+    <div class="empty-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+    <div class="empty-title">Paste a cron expression</div>
+    <div class="empty-sub">Or pick one from the sidebar to see it analyzed instantly.</div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="results" id="results">
+
+    <!-- Explanation -->
+    <div class="explain-card" id="explain-card">
+      <div class="explain-icon">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      </div>
+      <div class="explain-body">
+        <div class="explain-title" id="explain-title">—</div>
+        <div class="explain-sub" id="explain-sub">—</div>
+      </div>
+    </div>
+
+    <!-- Flags -->
+    <div class="flags-row" id="flags-row"></div>
+
+    <!-- Two-col: breakdown + next runs -->
+    <div class="two-col">
+      <!-- Field breakdown -->
+      <div class="breakdown-card">
+        <div class="card-head">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="9" x2="15" y2="9"/><line x1="9" y1="13" x2="15" y2="13"/></svg>
+          Field Breakdown
+        </div>
+        <div class="breakdown-body" id="breakdown-body"></div>
+      </div>
+
+      <!-- Next runs -->
+      <div class="runs-card">
+        <div class="card-head">
+          <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+          Next 10 Runs
+        </div>
+        <div class="runs-body" id="runs-body"></div>
+      </div>
+    </div>
+
+    <!-- Visual builder -->
+    <div class="builder-card">
+      <div class="card-head">
+        <svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+        Interactive Builder
+      </div>
+      <div class="builder-body">
+        <div class="builder-fields">
+          <div class="bf">
+            <div class="bf-label">Minute</div>
+            <input class="bf-input" id="bf-min" value="*" oninput="builderUpdate()" placeholder="*">
+            <div class="bf-hint">0–59<br>* */5 0,30</div>
+          </div>
+          <div class="bf">
+            <div class="bf-label">Hour</div>
+            <input class="bf-input" id="bf-hour" value="*" oninput="builderUpdate()" placeholder="*">
+            <div class="bf-hint">0–23<br>* 9 0,12</div>
+          </div>
+          <div class="bf">
+            <div class="bf-label">Day</div>
+            <input class="bf-input" id="bf-day" value="*" oninput="builderUpdate()" placeholder="*">
+            <div class="bf-hint">1–31<br>* 1 1,15</div>
+          </div>
+          <div class="bf">
+            <div class="bf-label">Month</div>
+            <input class="bf-input" id="bf-month" value="*" oninput="builderUpdate()" placeholder="*">
+            <div class="bf-hint">1–12<br>* 1 */3</div>
+          </div>
+          <div class="bf">
+            <div class="bf-label">Weekday</div>
+            <input class="bf-input" id="bf-wday" value="*" oninput="builderUpdate()" placeholder="*">
+            <div class="bf-hint">0–7 (Sun=0,7)<br>* 1-5 1,3,5</div>
+          </div>
+        </div>
+        <div class="builder-output">
+          <span class="bo-expr" id="bo-expr">* * * * *</span>
+          <div class="bo-actions">
+            <button class="bo-btn" onclick="useBuilder()">Use this →</button>
+            <button class="bo-btn" onclick="copyText(document.getElementById('bo-expr').textContent)">Copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI -->
+    <div class="ai-section">
+      <div class="ai-head">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink3)" stroke-width="2" stroke-linecap="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span class="ai-title">AI Explanation</span>
+        <span class="ai-byok">BYOK</span>
+      </div>
+      <div class="ai-body-wrap">
+        <div id="ai-no-key" class="ai-no-key">Add an API key in the sidebar to get an AI explanation of what this schedule does in production context — what business process it likely represents, edge cases (month end, daylight saving), and whether it's appropriate for its apparent purpose.</div>
+        <div id="ai-btn-wrap" style="display:none">
+          <button class="run-btn blue" id="ai-btn" onclick="runAI()">
+            <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            Explain in context →
+          </button>
+        </div>
+        <div class="ai-result" id="ai-result"></div>
+        <div class="ai-meta" id="ai-meta"></div>
+      </div>
+    </div>
+
+  </div><!-- /results -->
+</main>
+</div>
+
+<div class="toast-stack" id="toast-stack"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// PROVIDER / KEY
+// ═══════════════════════════════════════════════════════
+let provider = 'anthropic', model = 'claude-sonnet-4-6';
+function switchP(id, btn) {
+  provider = id;
+  document.querySelectorAll('.ptab').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  document.querySelectorAll('.ppanel').forEach(p => p.classList.remove('on'));
+  document.getElementById('pp-' + id).classList.add('on');
+  const defs = { anthropic:'claude-sonnet-4-6', openai:'gpt-4o', gemini:'gemini-2.0-flash', groq:'llama-3.3-70b-versatile' };
+  model = defs[id];
+  document.querySelectorAll('#pp-' + id + ' .mopt').forEach((o,i) => o.classList.toggle('on', i===0));
+  checkKey();
+}
+function selModel(el, m) {
+  model = m;
+  el.closest('.mlist').querySelectorAll('.mopt').forEach(o => o.classList.remove('on'));
+  el.classList.add('on');
+}
+function getKey() { return (document.getElementById('k-' + provider)||{value:''}).value.trim(); }
+function checkKey() {
+  const ok = !!getKey();
+  document.getElementById('kdot').className = 'kdot' + (ok ? ' ok' : '');
+  document.getElementById('kstatus').textContent = ok ? provider + ' · ' + model : 'No key — explanation disabled';
+  document.getElementById('ai-btn-wrap').style.display = ok ? 'block' : 'none';
+  document.getElementById('ai-no-key').style.display = ok ? 'none' : 'block';
+}
+
+// ═══════════════════════════════════════════════════════
+// CRON PARSER — supports standard 5-field unix cron
+// ═══════════════════════════════════════════════════════
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+function parseField(str, min, max) {
+  str = str.trim();
+  if (str === '*') return { type:'any', values:null, str };
+  if (/^\*\/(\d+)$/.test(str)) {
+    const step = parseInt(str.slice(2));
+    if (step < 1 || step > max) throw new Error(`Step value ${step} is out of range`);
+    const vals = [];
+    for (let i = min; i <= max; i += step) vals.push(i);
+    return { type:'step', step, values:vals, str };
+  }
+  // List of ranges/values
+  const parts = str.split(',');
+  const values = new Set();
+  for (const part of parts) {
+    if (/^(\d+)-(\d+)$/.test(part)) {
+      const [, a, b] = part.match(/^(\d+)-(\d+)$/);
+      const lo = parseInt(a), hi = parseInt(b);
+      if (lo > hi) throw new Error(`Range ${part} is invalid (start > end)`);
+      if (lo < min || hi > max) throw new Error(`Range ${part} out of bounds (${min}-${max})`);
+      for (let i = lo; i <= hi; i++) values.add(i);
+    } else if (/^\d+$/.test(part)) {
+      const v = parseInt(part);
+      if (v < min || v > max) throw new Error(`Value ${v} out of bounds (${min}-${max})`);
+      values.add(v);
+    } else if (/^(\d+)-(\d+)\/(\d+)$/.test(part)) {
+      const [, a, b, s] = part.match(/^(\d+)-(\d+)\/(\d+)$/);
+      const lo = parseInt(a), hi = parseInt(b), step = parseInt(s);
+      for (let i = lo; i <= hi; i += step) values.add(i);
+    } else {
+      throw new Error(`Cannot parse cron field part: "${part}"`);
+    }
+  }
+  return { type: parts.length > 1 ? 'list' : 'range', values: [...values].sort((a,b) => a-b), str };
+}
+
+function parseCron(expr) {
+  const parts = expr.trim().split(/\s+/);
+  if (parts.length !== 5) throw new Error(`Expected 5 fields, got ${parts.length}. Format: minute hour day-of-month month day-of-week`);
+  return {
+    minute:  parseField(parts[0], 0, 59),
+    hour:    parseField(parts[1], 0, 23),
+    day:     parseField(parts[2], 1, 31),
+    month:   parseField(parts[3], 1, 12),
+    weekday: parseField(parts[4], 0, 7),  // 0 and 7 both = Sunday
+    raw: parts
+  };
+}
+
+// ═══════════════════════════════════════════════════════
+// NEXT RUN CALCULATOR
+// ═══════════════════════════════════════════════════════
+function matchesField(field, val, isWeekday = false) {
+  if (field.type === 'any') return true;
+  if (field.values) {
+    if (isWeekday) {
+      // Sunday can be 0 or 7 — normalize both directions
+      const vals = field.values.map(x => x === 7 ? 0 : x);
+      return vals.includes(val === 7 ? 0 : val);
+    }
+    return field.values.includes(val);
+  }
+  return false;
+}
+
+function nextRuns(cronObj, count = 10, fromDate = new Date(), tzName = 'local') {
+  const runs = [];
+  // Start from next minute
+  const start = new Date(fromDate);
+  start.setSeconds(0, 0);
+  start.setMinutes(start.getMinutes() + 1);
+
+  let d = new Date(start);
+  let iterations = 0;
+  const MAX = 530000; // ~1 year of minutes — enough for monthly schedules
+
+  while (runs.length < count && iterations < MAX) {
+    iterations++;
+    // Get date components in target timezone
+    let min, hour, dayOfMonth, month, dayOfWeek;
+    if (tzName === 'local' || tzName === 'UTC') {
+      if (tzName === 'UTC') {
+        min = d.getUTCMinutes(); hour = d.getUTCHours();
+        dayOfMonth = d.getUTCDate(); month = d.getUTCMonth() + 1;
+        dayOfWeek = d.getUTCDay();
+      } else {
+        min = d.getMinutes(); hour = d.getHours();
+        dayOfMonth = d.getDate(); month = d.getMonth() + 1;
+        dayOfWeek = d.getDay();
+      }
+    } else {
+      try {
+        const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: tzName, hour12: false,
+          minute:'numeric', hour:'numeric', day:'numeric', month:'numeric',
+          weekday:'short'
+        }).formatToParts(d);
+        const get = type => {
+          const p = parts.find(x => x.type === type);
+          return p ? (p.value === '24' ? 0 : parseInt(p.value)) : 0;
+        };
+        min = get('minute'); hour = get('hour');
+        dayOfMonth = get('day'); month = get('month');
+        const wdStr = parts.find(x => x.type === 'weekday')?.value || 'Sun';
+        dayOfWeek = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(wdStr);
+      } catch {
+        min = d.getMinutes(); hour = d.getHours();
+        dayOfMonth = d.getDate(); month = d.getMonth() + 1;
+        dayOfWeek = d.getDay();
+      }
+    }
+
+    if (
+      matchesField(cronObj.month, month) &&
+      matchesField(cronObj.day, dayOfMonth) &&
+      matchesField(cronObj.weekday, dayOfWeek, true) &&
+      matchesField(cronObj.hour, hour) &&
+      matchesField(cronObj.minute, min)
+    ) {
+      runs.push(new Date(d));
+    }
+    d = new Date(d.getTime() + 60000); // advance one minute
+  }
+  return runs;
+}
+
+// ═══════════════════════════════════════════════════════
+// HUMAN-READABLE EXPLANATION
+// ═══════════════════════════════════════════════════════
+function describeField(field, type) {
+  if (field.type === 'any') return 'every ' + type;
+  const { str, values, step } = field;
+  if (type === 'minute') {
+    if (field.type === 'step') return `every ${step} minute${step !== 1 ? 's' : ''}`;
+    if (values?.length === 1) return `at minute ${values[0]}`;
+    return `at minutes ${values?.join(', ')}`;
+  }
+  if (type === 'hour') {
+    if (field.type === 'step') return `every ${step} hour${step !== 1 ? 's' : ''}`;
+    if (values?.length === 1) return `at ${formatHour(values[0])}`;
+    return `at ${values?.map(formatHour).join(', ')}`;
+  }
+  if (type === 'day') {
+    if (field.type === 'step') return `every ${step} days`;
+    if (values?.length === 1) return `on day ${values[0]}`;
+    return `on days ${values?.join(', ')}`;
+  }
+  if (type === 'month') {
+    if (field.type === 'step') return `every ${step} months`;
+    if (values?.length === 1) return `in ${MONTHS[(values[0]-1)]}`;
+    return `in ${values?.map(v => MONTHS[v-1]).join(', ')}`;
+  }
+  if (type === 'weekday') {
+    const norm = values?.map(v => v === 7 ? 0 : v);
+    const unique = [...new Set(norm)];
+    if (unique.length === 1) return `on ${DAYS[unique[0]]}`;
+    // Detect Monday-Friday
+    if (JSON.stringify(unique.sort()) === '[1,2,3,4,5]') return 'on weekdays (Mon–Fri)';
+    if (JSON.stringify(unique.sort()) === '[0,6]') return 'on weekends';
+    return `on ${unique.map(v => DAYS[v]).join(', ')}`;
+  }
+  return str;
+}
+
+function formatHour(h) {
+  if (h === 0) return '12 AM (midnight)';
+  if (h === 12) return '12 PM (noon)';
+  return h < 12 ? `${h} AM` : `${h-12} PM`;
+}
+
+function buildExplanation(cronObj) {
+  const { minute, hour, day, month, weekday } = cronObj;
+
+  // Common patterns
+  const raw = cronObj.raw;
+  if (raw[0]==='*' && raw[1]==='*' && raw[2]==='*' && raw[3]==='*' && raw[4]==='*') {
+    return { title:'Every minute', sub:'Fires once per minute, every hour, every day. This is the most frequent possible schedule.' };
+  }
+  if (raw[0]==='0' && raw[1]==='*' && raw[2]==='*' && raw[3]==='*' && raw[4]==='*') {
+    return { title:'Every hour, on the hour', sub:'Fires at the start of each hour (:00), every day.' };
+  }
+  if (/^\*\/(\d+)$/.test(raw[0]) && raw[1]==='*' && raw[2]==='*' && raw[3]==='*' && raw[4]==='*') {
+    const n = parseInt(raw[0].slice(2));
+    return { title:`Every ${n} minute${n!==1?'s':''}`, sub:`Fires ${Math.floor(60/n)} times per hour, every day.` };
+  }
+  if (/^0$/.test(raw[0]) && /^0$/.test(raw[1]) && raw[2]==='*' && raw[3]==='*' && raw[4]==='*') {
+    return { title:'Daily at midnight', sub:'Fires once per day at 00:00 (midnight), every day of the year.' };
+  }
+  if (/^\d+$/.test(raw[0]) && /^\d+$/.test(raw[1]) && raw[2]==='*' && raw[3]==='*' && raw[4]==='*') {
+    const m = parseInt(raw[0]), h = parseInt(raw[1]);
+    const timeStr = h===0 && m===0 ? 'midnight (00:00)' : h===12 && m===0 ? 'noon (12:00)' : `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+    return { title:`Daily at ${timeStr}`, sub:`Fires once per day at ${timeStr}, every day of the year.` };
+  }
+  // Specific time + specific weekdays: e.g. "0 9 * * 1-5"
+  if (/^\d+$/.test(raw[0]) && /^\d+$/.test(raw[1]) && raw[2]==='*' && raw[3]==='*' && raw[4]!=='*') {
+    const m = parseInt(raw[0]), h = parseInt(raw[1]);
+    const timeStr = m === 0 ? formatHour(h) : `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+    const wdDesc = describeField(weekday, 'weekday'); // "on weekdays (Mon–Fri)"
+    const wdLabel = wdDesc.replace(/^on /, '');
+    return { title:`${wdLabel.charAt(0).toUpperCase()+wdLabel.slice(1)} at ${timeStr}`, sub:`Fires once per qualifying day at ${timeStr}.` };
+  }
+  // Specific time + specific day of month: e.g. "0 2 1 * *"
+  if (/^\d+$/.test(raw[0]) && /^\d+$/.test(raw[1]) && raw[2]!=='*' && raw[3]==='*' && raw[4]==='*') {
+    const m = parseInt(raw[0]), h = parseInt(raw[1]);
+    const timeStr = m === 0 ? formatHour(h) : `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+    return { title:`Monthly at ${timeStr}`, sub:`Fires on day ${raw[2]} of every month at ${timeStr}.` };
+  }
+  // Specific time + specific month: e.g. "0 0 1 1 *"
+  if (/^\d+$/.test(raw[0]) && /^\d+$/.test(raw[1]) && raw[3]!=='*' && raw[4]==='*') {
+    const m = parseInt(raw[0]), h = parseInt(raw[1]);
+    const timeStr = m === 0 ? formatHour(h) : `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+    const monthDesc = describeField(month, 'month');
+    return { title:`Yearly schedule at ${timeStr}`, sub:`Fires ${monthDesc} at ${timeStr}.` };
+  }
+
+  // Build generic description
+  const parts = [];
+  // Minute/hour
+  if (minute.type === 'any' && hour.type === 'any') {
+    parts.push('every minute of every hour');
+  } else if (minute.type === 'step' && hour.type === 'any') {
+    parts.push(describeField(minute, 'minute'));
+  } else if (minute.type === 'any' && hour.type !== 'any') {
+    parts.push(`every minute ${describeField(hour, 'hour')}`);
+  } else {
+    parts.push(describeField(minute, 'minute'));
+    if (hour.type !== 'any') parts.push(describeField(hour, 'hour'));
+  }
+  // Day/weekday
+  const hasDay = day.type !== 'any';
+  const hasWday = weekday.type !== 'any';
+  if (hasDay && hasWday) parts.push(`${describeField(day, 'day')} or ${describeField(weekday, 'weekday')}`);
+  else if (hasDay) parts.push(describeField(day, 'day'));
+  else if (hasWday) parts.push(describeField(weekday, 'weekday'));
+  // Month
+  if (month.type !== 'any') parts.push(describeField(month, 'month'));
+
+  const title = parts[0].charAt(0).toUpperCase() + parts[0].slice(1);
+  const sub = parts.length > 1 ? parts.slice(1).join(', ') : '';
+  return { title, sub };
+}
+
+// ═══════════════════════════════════════════════════════
+// DANGER DETECTION
+// ═══════════════════════════════════════════════════════
+function detectFlags(cronObj, runs) {
+  const flags = [];
+  const { minute, hour, day, month, weekday, raw } = cronObj;
+
+  // Every minute
+  if (raw.every(f => f === '*')) {
+    flags.push({ type:'danger', text:'⚠ Fires every minute — highest possible frequency' });
+  } else if (minute.type === 'step' && minute.step === 1) {
+    flags.push({ type:'danger', text:'⚠ */1 is equivalent to * — fires every minute' });
+  } else if (minute.type === 'step' && minute.step <= 5 && hour.type === 'any') {
+    flags.push({ type:'warn', text:`⚡ Very frequent: fires every ${minute.step} minutes` });
+  }
+
+  // Midnight risk
+  if (raw[0]==='0' && raw[1]==='0' && raw[2]==='*' && raw[3]==='*' && raw[4]==='*') {
+    flags.push({ type:'info', text:'🕛 Midnight jobs can overlap with other daily maintenance windows' });
+  }
+
+  // Month-end ambiguity
+  if (day.values && day.values.some(v => v >= 29)) {
+    flags.push({ type:'warn', text:`⚠ Day ${day.values.filter(v=>v>=29).join('/')} doesn't exist in all months — February has at most 29 days` });
+  }
+
+  // Leap-year only
+  if (day.values?.includes(29) && month.values?.includes(2) && !month.values.includes(1)) {
+    flags.push({ type:'danger', text:'⚠ Feb 29 only exists in leap years — this fires at most once every 4 years' });
+  }
+
+  // High noon daily
+  if (raw[0]==='0' && raw[1]==='12' && raw[2]==='*' && raw[3]==='*' && raw[4]==='*') {
+    flags.push({ type:'ok', text:'✓ Daily noon job — clean and predictable' });
+  }
+
+  // Every weekday 9-5 pattern
+  if (weekday.values && JSON.stringify([...new Set(weekday.values.map(v=>v===7?0:v))].sort()) === '[1,2,3,4,5]') {
+    flags.push({ type:'ok', text:'✓ Weekdays only — won\'t fire on Saturday or Sunday' });
+  }
+
+  // Gap detection — if next run > 30 days away
+  if (runs.length > 0) {
+    const gapMs = runs[0] - Date.now();
+    const gapDays = gapMs / 86400000;
+    if (gapDays > 30) {
+      flags.push({ type:'warn', text:`⚠ Next run is ${Math.round(gapDays)} days away` });
+    }
+  }
+
+  return flags;
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════
+function formatRelative(date) {
+  const diff = date - Date.now();
+  const abs = Math.abs(diff);
+  if (abs < 60000) return 'in <1m';
+  if (abs < 3600000) return `in ${Math.round(abs/60000)}m`;
+  if (abs < 86400000) return `in ${Math.round(abs/3600000)}h`;
+  return `in ${Math.round(abs/86400000)}d`;
+}
+
+function formatRunDate(date, tzName) {
+  try {
+    const opts = { weekday:'short', year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false };
+    if (tzName !== 'local') opts.timeZone = tzName;
+    return date.toLocaleString('en-US', opts);
+  } catch { return date.toLocaleString(); }
+}
+
+function renderResults(cronObj, runs) {
+  const tzName = document.getElementById('tz-select').value;
+  // Explanation
+  const { title, sub } = buildExplanation(cronObj);
+  document.getElementById('explain-title').textContent = title;
+  document.getElementById('explain-sub').textContent = sub || 'Standard 5-field cron expression.';
+
+  // Flags
+  const flags = detectFlags(cronObj, runs);
+  document.getElementById('flags-row').innerHTML = flags.map(f => {
+    const cls = f.type === 'danger' ? 'flag-danger' : f.type === 'warn' ? 'flag-warn' : f.type === 'ok' ? 'flag-ok' : 'flag-info';
+    return `<span class="flag-chip ${cls}">${esc(f.text)}</span>`;
+  }).join('');
+
+  // Breakdown
+  const FIELD_INFO = [
+    { key:'minute', label:'Minute', range:'0–59' },
+    { key:'hour', label:'Hour', range:'0–23' },
+    { key:'day', label:'Day', range:'1–31' },
+    { key:'month', label:'Month', range:'1–12' },
+    { key:'weekday', label:'Weekday', range:'0–7' },
+  ];
+  const names = cronObj.raw;
+  document.getElementById('breakdown-body').innerHTML = FIELD_INFO.map((f,i) => {
+    const field = cronObj[f.key];
+    let valStr = field.type === 'any' ? '*' : field.values ? field.values.join(', ') : names[i];
+    if (f.key === 'month' && field.values) valStr = field.values.map(v => MONTHS[v-1]).join(', ');
+    if (f.key === 'weekday' && field.values) {
+      const norm = [...new Set(field.values.map(v=>v===7?0:v))];
+      valStr = norm.map(v => DAYS[v]).join(', ');
+    }
+    const desc = describeField(field, f.key);
+    return `<div class="field-row">
+      <span class="field-name">${f.label}</span>
+      <span class="field-val">${esc(names[i])}</span>
+      <span class="field-desc">${esc(desc)} <span style="font-size:10px;color:var(--ink4)">(${f.range})</span></span>
+    </div>`;
+  }).join('');
+
+  // Next runs
+  if (!runs.length) {
+    document.getElementById('runs-body').innerHTML = '<div style="padding:16px 18px;font-size:12.5px;color:var(--red)">Could not calculate next runs. This expression may never fire (e.g., Feb 30).</div>';
+  } else {
+    document.getElementById('runs-body').innerHTML = runs.map((r, i) => `
+      <div class="run-row ${i===0?'run-next':''}">
+        <span class="run-n">${i===0?'▶':i+1}</span>
+        <span class="run-date">${esc(formatRunDate(r, tzName))}</span>
+        <span class="run-rel">${esc(formatRelative(r))}</span>
+      </div>`).join('');
+  }
+
+  // Sync builder fields from parsed expression
+  ['min','hour','day','month','wday'].forEach((id,i) => {
+    document.getElementById('bf-' + id).value = cronObj.raw[i];
+  });
+  document.getElementById('bo-expr').textContent = cronObj.raw.join(' ');
+
+  // Reset AI
+  document.getElementById('ai-result').classList.remove('visible');
+  document.getElementById('ai-result').textContent = '';
+  document.getElementById('ai-meta').style.display = 'none';
+  if (getKey()) {
+    document.getElementById('ai-btn').disabled = false;
+    document.getElementById('ai-btn').innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Explain in context →`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// INPUT HANDLING
+// ═══════════════════════════════════════════════════════
+let cronObj = null;
+let inputTimer;
+function onCronInput() { clearTimeout(inputTimer); inputTimer = setTimeout(processInput, 180); }
+function recompute() { if (cronObj) { const runs = computeRuns(cronObj); renderResults(cronObj, runs); } }
+function computeRuns(cObj) { return nextRuns(cObj, 10, new Date(), document.getElementById('tz-select').value); }
+
+function processInput() {
+  const val = document.getElementById('cron-input').value.trim();
+  const card = document.getElementById('cron-card');
+  const errEl = document.getElementById('cron-error');
+  if (!val) {
+    card.className = 'cron-input-card';
+    errEl.classList.remove('visible');
+    document.getElementById('results').classList.remove('visible');
+    document.getElementById('empty-state').style.display = '';
+    cronObj = null;
+    return;
+  }
+  try {
+    cronObj = parseCron(val);
+    card.className = 'cron-input-card valid';
+    errEl.classList.remove('visible');
+    const runs = computeRuns(cronObj);
+    renderResults(cronObj, runs);
+    document.getElementById('empty-state').style.display = 'none';
+    document.getElementById('results').classList.add('visible');
+  } catch(e) {
+    card.className = 'cron-input-card invalid';
+    errEl.textContent = '⚠ ' + e.message;
+    errEl.classList.add('visible');
+    document.getElementById('results').classList.remove('visible');
+    document.getElementById('empty-state').style.display = '';
+    cronObj = null;
+  }
+}
+
+function useExpr(expr) {
+  document.getElementById('cron-input').value = expr;
+  processInput();
+  document.getElementById('cron-input').focus();
+}
+
+// ═══════════════════════════════════════════════════════
+// INTERACTIVE BUILDER
+// ═══════════════════════════════════════════════════════
+function builderUpdate() {
+  const fields = ['bf-min','bf-hour','bf-day','bf-month','bf-wday'].map(id => document.getElementById(id).value || '*');
+  const expr = fields.join(' ');
+  document.getElementById('bo-expr').textContent = expr;
+}
+function useBuilder() {
+  const expr = document.getElementById('bo-expr').textContent;
+  useExpr(expr);
+  document.getElementById('cron-input').scrollIntoView({ behavior:'smooth', block:'center' });
+}
+
+// ═══════════════════════════════════════════════════════
+// AI EXPLANATION
+// ═══════════════════════════════════════════════════════
+async function runAI() {
+  if (!cronObj) return;
+  const key = getKey();
+  if (!key) { toast('Add an API key in the sidebar.', 'err'); return; }
+
+  const btn = document.getElementById('ai-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin">↻</span> Thinking…';
+
+  const tzName = document.getElementById('tz-select').value;
+  const runs = computeRuns(cronObj);
+  const { title } = buildExplanation(cronObj);
+
+  const prompt = `You are a senior backend engineer reviewing cron schedules in production systems.
+
+Cron expression: \`${cronObj.raw.join(' ')}\`
+Plain-English interpretation: "${title}"
+Timezone context: ${tzName}
+Next 3 runs: ${runs.slice(0,3).map(r => r.toISOString()).join(', ')}
+
+Write a concise but practical analysis:
+1. **What this schedule does** in 1-2 sentences, as if explaining to a teammate.
+2. **When it runs** — describe the pattern in concrete human terms (e.g. "fires 288 times a day", "runs once on the first of every month").
+3. **Edge cases** to be aware of: DST transitions, month-end gaps, year boundaries, or unusually frequent/infrequent fire rates.
+4. **Typical use cases** — what kinds of jobs are typically run on this schedule.
+5. **Recommendation** — is this a reasonable schedule for its apparent purpose? Any improvements?
+
+Be direct. Under 200 words. No filler.`;
+
+  try {
+    const text = await callAI(prompt, key);
+    document.getElementById('ai-result').textContent = text;
+    document.getElementById('ai-result').classList.add('visible');
+    document.getElementById('ai-meta').textContent = `Explained by ${provider} · ${model}`;
+    document.getElementById('ai-meta').style.display = 'block';
+    btn.textContent = '✓ Explained';
+  } catch(e) {
+    toast('AI error: ' + e.message, 'err');
+    btn.disabled = false;
+    btn.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Explain in context →`;
+  }
+}
+
+async function callAI(prompt, key) {
+  if (provider === 'anthropic') {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model,max_tokens:800,messages:[{role:'user',content:prompt}]})
+    });
+    if (!r.ok) throw new Error(await r.text());
+    return (await r.json()).content[0].text;
+  }
+  if (provider === 'openai' || provider === 'groq') {
+    const base = provider === 'groq' ? 'https://api.groq.com/openai' : 'https://api.openai.com';
+    const r = await fetch(base+'/v1/chat/completions', {
+      method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+      body:JSON.stringify({model,max_tokens:800,messages:[{role:'user',content:prompt}]})
+    });
+    if (!r.ok) throw new Error(await r.text());
+    return (await r.json()).choices[0].message.content;
+  }
+  if (provider === 'gemini') {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})
+    });
+    if (!r.ok) throw new Error(await r.text());
+    return (await r.json()).candidates[0].content.parts[0].text;
+  }
+  throw new Error('Unknown provider');
+}
+
+// ═══════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════
+function esc(s) { return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function copyText(text) { navigator.clipboard.writeText(text).then(() => toast('Copied', 'ok')); }
+function toast(msg, type='ok') {
+  const stack = document.getElementById('toast-stack');
+  const t = document.createElement('div');
+  t.className = 'toast toast-' + type;
+  t.textContent = msg;
+  stack.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+checkKey();
+</script>
+</body>
+</html>
